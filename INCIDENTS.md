@@ -86,3 +86,18 @@ Replaced the per-lead lookups with one SQL query using LEFT JOIN for users and n
 Added a regression test in `test/leads.test.js` confirming that owner names and notes counts are returned correctly.
 
 Full test suite: 8 passed, 0 failed.
+## Bug 1: Late-night leads missing from the morning digest
+
+### How I found it
+Reviewed `server/lib/digest.js` and added a regression test that simulates a UTC server environment while checking the previous IST calendar day's boundaries.
+
+### Root cause
+The digest calculated its start time using the server's local timezone, assuming that the server ran in IST. Cloud server environments can use UTC, causing the digest window to start at the wrong time and miss late-night leads.
+
+### Fix
+Updated the digest to calculate the previous calendar day using an explicit IST offset. Both start and end boundaries are now timezone-independent. The query uses a half-open interval (`>= start` and `< end`) to cover the complete IST day.
+
+### Verification
+Added a regression test in `test/digest.test.js` confirming that the digest window covers the complete previous IST calendar day when the server timezone is UTC.
+
+Full test suite: 9 passed, 0 failed.
