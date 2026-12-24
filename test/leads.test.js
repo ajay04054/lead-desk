@@ -63,3 +63,34 @@ test('manager can only see leads from their own team', async () => {
 
   await t.close();
 });
+
+
+test('dashboard counts leads for the current IST day from the database', async () => {
+  const fixedTime = new Date('2026-12-24T18:45:00.000Z');
+  const t = await startTestServer({ clock: () => fixedTime });
+
+  t.db.prepare(
+    `INSERT INTO leads (name, email, message, team, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run('Yesterday Lead', 'yesterday@test.example', 'Old lead', 'sales',
+    '2026-12-24T18:29:59.999Z');
+
+  t.db.prepare(
+    `INSERT INTO leads (name, email, message, team, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run('Today Lead 1', 'today1@test.example', 'Lead one', 'sales',
+    '2026-12-24T18:30:00.000Z');
+
+  t.db.prepare(
+    `INSERT INTO leads (name, email, message, team, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run('Today Lead 2', 'today2@test.example', 'Lead two', 'accounts',
+    '2026-12-24T19:00:00.000Z');
+
+  const res = await t.request('/api/stats');
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.leadsToday, 2);
+
+  await t.close();
+});

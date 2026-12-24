@@ -39,3 +39,19 @@ Added a regression test in `test/leads.test.js` confirming that a Sales manager 
 
 Full test suite: 6 passed, 0 failed.
 
+
+## Bug 2: Dashboard "Leads today" counter reset on the live site
+
+### How I found it
+Reviewed the dashboard statistics endpoint in `server/app.js` and added a regression test using a fixed clock and database records with known timestamps.
+
+### Root cause
+The dashboard counter was stored in a JavaScript variable in the API process. In production, multiple server instances run independently, and instances can restart. Each instance therefore had its own counter, which could reset to zero or show an incomplete count.
+
+### Fix
+Removed the in-memory counter. The `/api/stats` endpoint now counts leads directly from the shared database using the current Indian Standard Time (IST) day's UTC start and end timestamps.
+
+### Verification
+Added a regression test in `test/leads.test.js` confirming that the endpoint counts leads belonging to the current IST day and excludes leads from the previous day.
+
+Full test suite: 7 passed, 0 failed.
