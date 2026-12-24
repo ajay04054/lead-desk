@@ -94,3 +94,29 @@ test('dashboard counts leads for the current IST day from the database', async (
 
   await t.close();
 });
+
+test('lead list includes owner names and notes counts', async () => {
+  const t = await startTestServer();
+
+  addUser(t.db, { id: 1, role: 'admin', team: 'sales' });
+  addUser(t.db, { id: 2, role: 'member', team: 'sales' });
+
+  const lead = t.db.prepare(
+    `INSERT INTO leads (name, email, message, team, owner_id)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run('Assigned Lead', 'assigned@test.example', 'Test enquiry', 'sales', 2);
+
+  t.db.prepare(
+    `INSERT INTO notes (lead_id, author_id, body, content)
+     VALUES (?, ?, ?, ?)`,
+  ).run(Number(lead.lastInsertRowid), 2, 'First note', 'First note');
+
+  const res = await t.request('/api/leads', { userId: 1 });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.length, 1);
+  assert.equal(res.body[0].owner_name, 'User 2');
+  assert.equal(res.body[0].notes_count, 1);
+
+  await t.close();
+});

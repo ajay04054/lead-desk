@@ -55,3 +55,19 @@ Removed the in-memory counter. The `/api/stats` endpoint now counts leads direct
 Added a regression test in `test/leads.test.js` confirming that the endpoint counts leads belonging to the current IST day and excludes leads from the previous day.
 
 Full test suite: 7 passed, 0 failed.
+
+## Bug 3: Leads list became slow with hundreds of records
+
+### How I found it
+Reviewed the `/api/leads` endpoint in `server/app.js`. The route first fetched all leads, then ran separate database queries for each lead's owner and notes count.
+
+### Root cause
+The endpoint used an N+1 query pattern. It performed one query to fetch leads and up to two additional queries per lead. In production, each database query incurs a network round trip, making the list slow as the number of leads grows.
+
+### Fix
+Replaced the per-lead lookups with one SQL query using `LEFT JOIN` for users and notes and `COUNT(notes.id)` with `GROUP BY leads.id`. The existing role-based lead scope and sort order are preserved.
+
+### Verification
+Added a regression test in `test/leads.test.js` confirming that owner names and notes counts are returned correctly.
+
+Full test suite: 8 passed, 0 failed.
