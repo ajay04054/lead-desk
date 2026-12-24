@@ -101,3 +101,18 @@ Updated the digest to calculate the previous calendar day using an explicit IST 
 Added a regression test in `test/digest.test.js` confirming that the digest window covers the complete previous IST calendar day when the server timezone is UTC.
 
 Full test suite: 9 passed, 0 failed.
+## Bug 6: Duplicate leads and thank-you emails
+
+### How I found it
+Reviewed the public enquiry endpoint in `server/app.js` and the frontend form in `web/src/EnquiryForm.jsx`. The frontend already generated a submission UUID, but the backend did not use it to prevent duplicate submissions.
+
+### Root cause
+The backend sent the thank-you email before inserting the lead and did not check whether the submission ID had already been processed. Repeated requests could therefore create duplicate leads and send duplicate emails.
+
+### Fix
+Added a unique database index on `leads.submission_id`. Updated the enquiry endpoint to insert the lead only once using `ON CONFLICT DO NOTHING`. Duplicate requests return the existing lead ID without sending another email.
+
+### Verification
+Added a regression test in `test/leads.test.js` confirming that repeated submissions create exactly one lead and one thank-you email.
+
+Full test suite: 10 passed, 0 failed.
