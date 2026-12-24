@@ -1,3 +1,4 @@
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestServer, addUser } from './helpers.js';
@@ -36,5 +37,29 @@ test('admin can list leads', async () => {
   const res = await t.request('/api/leads', { userId: 1 });
   assert.equal(res.status, 200);
   assert.equal(res.body.length, 1);
+  await t.close();
+});
+
+test('manager can only see leads from their own team', async () => {
+  const t = await startTestServer();
+
+  addUser(t.db, { id: 2, role: 'manager', team: 'sales' });
+
+  t.db.prepare(
+    `INSERT INTO leads (name, email, message, team)
+     VALUES (?, ?, ?, ?)`,
+  ).run('Sales Lead', 'sales@test.example', 'Sales enquiry', 'sales');
+
+  t.db.prepare(
+    `INSERT INTO leads (name, email, message, team)
+     VALUES (?, ?, ?, ?)`,
+  ).run('Accounts Lead', 'accounts@test.example', 'Accounts enquiry', 'accounts');
+
+  const res = await t.request('/api/leads', { userId: 2 });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.length, 1);
+  assert.equal(res.body[0].team, 'sales');
+
   await t.close();
 });
